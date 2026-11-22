@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Lock, Users } from 'lucide-react'
 import ChoreWheelCard from '../components/ChoreWheel'
-import { Megaphone, BellRing, CalendarDays, Check as CheckIcon, CheckCheck, ChevronDown, ClipboardPlus, Clock, CookingPot, Plus, Sofa, ShowerHead, Home as HomeIcon, type LucideIcon } from 'lucide-react'
+import { Megaphone, CalendarDays, CheckCheck, ChevronDown, ClipboardPlus, Clock, CookingPot, Plus, Sofa, ShowerHead, Home as HomeIcon, type LucideIcon } from 'lucide-react'
 import { ComplaintSheet } from '../components/ComplaintAlert'
 import { Avatar, Check, Chip, PageHead, Sheet } from '../components/ui'
 import { Celebration, markSeen, wasSeen } from '../components/Moments'
@@ -52,7 +52,7 @@ function NewChore({ open, onClose, onAdd, presetDate, presetTime }: { open: bool
               <button type="button" className="pick" aria-pressed={vis === 'public'} onClick={() => setVis('public')}><Users size={18} aria-hidden />Everyone</button>
               <button type="button" className="pick" aria-pressed={vis === 'private'} onClick={() => setVis('private')}><Lock size={18} aria-hidden />Only me</button>
             </div>
-            <p className="muted vis-hint">{vis === 'public' ? 'Your roommates can see it and send you a reminder if it is late.' : 'Only you will see this one.'}</p>
+            <p className="muted vis-hint">{vis === 'public' ? 'Your roommates can see it in the calendar and the chore list.' : 'Only you will see this one.'}</p>
         </div>
         <div className="field">
           <span className="lbl">Pick a day and time</span>
@@ -90,7 +90,7 @@ export default function Chores() {
     next.delete('add'); next.delete('date'); next.delete('time')
     setParams(next, { replace: true })
   }, [params, setParams])
-  const { chores, add, toggle, reminded, remind } = useChores()
+  const { chores, add, toggle } = useChores()
   const [closed, setClosed] = useState<Room[]>([])
   const [complain, setComplain] = useState(false)
   const [sent, setSent] = useState(false)
@@ -109,22 +109,15 @@ export default function Chores() {
   // Same tile as "Your day" on Home: avatar, who/when, and one control on the right.
   const row = (c: Chore) => {
     const late = isLate(c)
-    const reminder = reminded.includes(c.id)
     const mine = c.who === 'you'
     return (
       <div key={c.id} className={`day-row chore${late ? ' is-late' : ''}${c.done ? ' is-done' : ''}`}>
         <Avatar id={c.who} size={40} />
         <div className="day-txt">
           <b>{c.t}</b>
-          <small className={late && !reminder ? 'late' : ''}>{mine ? (c.vis === 'private' ? 'Only you · ' : 'Shared · ') : reminder ? `${byId(c.who).name} has been reminded · ` : `${byId(c.who).name} · `}{dueLabel(c)}</small>
+          <small className={late ? 'late' : ''}>{mine ? (c.vis === 'private' ? 'Only you · ' : 'Shared · ') : `${byId(c.who).name} · `}{dueLabel(c)}</small>
         </div>
-        {mine || c.done ? (
-          <Check label={mine ? `Mark ${c.t} complete` : `${c.t}, done by ${byId(c.who).name}`} defaultOn={c.done} onToggle={() => toggle(c.id)} locked={!mine} />
-        ) : reminder ? (
-          <span className="remind-done"><CheckIcon size={14} strokeWidth={3} aria-hidden /> Reminded</span>
-        ) : (
-          <button type="button" className="remind-btn" onClick={() => remind(c.id)} aria-label={`Send ${byId(c.who).name} a reminder`}><BellRing size={14} aria-hidden /> Remind</button>
-        )}
+        <Check label={mine ? `Mark ${c.t} complete` : `${c.t}, done by ${byId(c.who).name}`} defaultOn={c.done} onToggle={() => toggle(c.id)} locked={!mine} />
       </div>
     )
   }

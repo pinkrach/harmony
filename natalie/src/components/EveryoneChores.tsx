@@ -1,24 +1,18 @@
-import { useState } from 'react'
-import { BellRing, Check as CheckIcon, Lock } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { Avatar } from './ui'
 import { roommates } from '../data'
 import { freqLabel, loadDone, loadWheel, ownerOf, periodLeft, stepNow } from '../rotation'
-import { iso, useChores } from '../chores'
+import { useChores } from '../chores'
 
-/** What everyone else has on the wheel this round, plus the chores they chose to share. A reminder shows up when the deadline is close. */
+/** What everyone else has on the wheel this round, plus the chores they chose to share. */
 export default function EveryoneChores() {
   const n = roommates.length
   const wheel = loadWheel()
   const done = loadDone()
   const { chores } = useChores()
-  const [reminded, setReminded] = useState<string[]>([])
   const freq = wheel.freq
   const base = stepNow(freq)
   const left = periodLeft(freq)
-  const today = iso(new Date())
-  const remind = (key: string, who: string, what: string) => reminded.includes(key)
-    ? <span className="remind-done"><CheckIcon size={14} strokeWidth={3} aria-hidden /> Reminded</span>
-    : <button type="button" className="remind-btn" onClick={() => setReminded([...reminded, key])} aria-label={`Remind ${who} about ${what}`}><BellRing size={14} aria-hidden /> Remind</button>
 
   return (
     <div className="eo-people">
@@ -39,10 +33,10 @@ export default function EveryoneChores() {
             </header>
             {!me && wheelChores.map((c) => {
               const isDone = !!done[`${freq}${base}:${c.id}`]
-              return <div className={`eo-task${isDone ? ' done' : ''}`} key={c.id}><span className="eo-dot" aria-hidden /><span className="eo-name">{c.emoji} {c.t}</span>{!isDone && left.soon && remind(`w-${r.id}-${c.id}`, r.name, c.t)}</div>
+              return <div className={`eo-task${isDone ? ' done' : ''}`} key={c.id}><span className="eo-dot" aria-hidden /><span className="eo-name">{c.emoji} {c.t}</span></div>
             })}
             {shared.map((c) => (
-              <div className={`eo-task${c.done ? ' done' : ''}`} key={c.id}><span className="eo-dot" aria-hidden /><span className="eo-name">{c.emoji} {c.t}<small className="eo-own">Own chore</small></span>{!me && !c.done && c.date <= today && remind(`o-${c.id}`, r.name, c.t)}</div>
+              <div className={`eo-task${c.done ? ' done' : ''}`} key={c.id}><span className="eo-dot" aria-hidden /><span className="eo-name">{c.emoji} {c.t}<small className="eo-own">Own chore</small></span></div>
             ))}
           </section>
         )

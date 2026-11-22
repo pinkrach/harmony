@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react'
+import { HOUSE_CODE, InviteActions } from '../components/InviteActions'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Car, ClipboardList, Copy, DoorOpen, Home, HousePlus, KeyRound, Sparkles, Trophy, Wallet } from 'lucide-react'
 import { Pip } from '../components/Pip'
 import { Avatar, Chip, Progress, Toggle } from '../components/ui'
 
 const HOUSE_KEY = 'harmony-house'
-const HOUSE_CODE = 'GIR-4821'
 
 type HouseSetup = { mode: 'join' | 'create'; name: string; from: string; code?: string }
 
@@ -201,7 +201,7 @@ export function Invite() {
           <span style={{ fontFamily: 'var(--font-head)', fontSize: 36, letterSpacing: 6, fontWeight: 700 }}>{code.toUpperCase()}</span>
           <button type="button" className="btn sm ghost" onClick={copy}><Copy size={16} aria-hidden /> {copied ? 'Copied' : 'Copy'}</button>
         </div>
-        <p className="muted" style={{ fontWeight: 700, margin: '8px 0 0' }}>You can send this code to roommates later in the app.</p>
+        <InviteActions house={setup.name} code={code} />
       </div>
 
       <div>

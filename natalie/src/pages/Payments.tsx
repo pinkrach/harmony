@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, BellRing, Check, CheckCircle2, Clock, HandCoins, Plus, ReceiptText, Send, Wallet, X } from 'lucide-react'
-import { Avatar, Chip, CountUp, PageHead, Sheet } from '../components/ui'
+import { BellRing, Check, Plus, ReceiptText, Send } from 'lucide-react'
+import { Avatar, Sheet } from '../components/ui'
 import { byId, roommates } from '../data'
 import { celebrate } from '../celebrate'
 import { addDays, dayText, iso } from '../chores'
@@ -97,72 +97,43 @@ function NewBill({ open, onClose }: { open: boolean; onClose: () => void }) {
   )
 }
 
-function Payers({ b }: { b: Bill }) {
-  return (
-    <div className="payers" aria-label={`${b.split.length - unpaid(b).length} of ${b.split.length} paid`}>
-      <div className="segs" aria-hidden>
-        {b.split.map((id, i) => <i key={id} className={b.paid.includes(id) ? 'on' : ''} style={{ '--i': i } as React.CSSProperties} />)}
-      </div>
-      {b.split.map((id) => {
-        const paid = b.paid.includes(id)
-        return (
-          <span className={`payer${paid ? ' paid' : ''}`} key={id}>
-            <i className="st" aria-hidden>{paid ? <Check size={12} strokeWidth={4} /> : <Clock size={12} strokeWidth={3} />}</i>
-            <small>{id === 'you' ? 'You' : byId(id).name}<span className="sr-only">{paid ? ' paid' : ' hasn’t paid'}</span></small>
-          </span>
-        )
-      })}
-      <span className="payers-count muted">{b.split.length - unpaid(b).length} of {b.split.length} paid</span>
-    </div>
-  )
-}
-
-function BillCard({ b, i, onNudge, nudged }: { b: Bill; i: number; onNudge: (key: string) => void; nudged: string[] }) {
+function BillRow({ b, onNudge, nudged }: { b: Bill; onNudge: (key: string) => void; nudged: string[] }) {
   const { markPaid } = usePayments()
   const K = kinds[b.kind]
   const owe = youOwe(b)
   const owed = owedToYou(b)
   const late = isOverdue(b)
-  const amount = owe ? share(b) : owed ? share(b) * unpaid(b).length : share(b)
   const dir = owe ? 'owe' : owed ? 'owed' : 'settled'
+  const sub = owe
+    ? `To ${name(b.payer)}`
+    : owed ? `You paid · ${unpaid(b).length} of ${b.split.length - 1} still to pay` : `${name(b.payer)} paid`
   return (
-    <div className={`card bill ${dir} pop${late ? ' late' : ''}`} style={{ '--i': i } as React.CSSProperties}>
-      <div className="bill-top">
-        <span className={`bubble-ico ${K.tone}`}><K.icon aria-hidden /></span>
-        <div className="grow">
-          <div className="bill-name">{b.t}</div>
-          <div className="muted bill-sub">
-            {owe ? `To ${name(b.payer)}` : b.payer === 'you' ? 'You paid' : `${name(b.payer)} paid`} · {late ? <span className="late-txt">Due {dueText(b.date)}</span> : `Due ${dueText(b.date)}`}
-          </div>
-        </div>
-        <div className={`amt-col ${dir}`}>
-          <div className="amt">{owe ? '−' : owed ? '+' : ''}{money(amount)}</div>
-          <div className="amt-label">{owe ? 'your share' : owed ? 'still owed' : unpaid(b).length ? 'you paid' : 'settled'}</div>
-        </div>
+    <div className={`pay-row ${dir}${late ? ' late' : ''}`}>
+      <span className={`bubble-ico ${K.tone}`}><K.icon aria-hidden /></span>
+      <div className="pay-txt">
+        <b>{b.t}</b>
+        <small>{sub} · {late ? <span className="late-txt">Due {dueText(b.date)}</span> : dir === 'settled' ? dueText(b.date) : `Due ${dueText(b.date)}`}</small>
       </div>
-
-      <Payers b={b} />
-
+      <b className="pay-amt">{owe ? `−${money(share(b))}` : owed ? `+${money(share(b) * unpaid(b).length)}` : money(b.amt)}</b>
       {owe && (
-        <div className="bill-actions">
-          <button className="btn sm venmo grow" onClick={(e) => { celebrate(e.currentTarget, 20); markPaid(b.id, 'you') }}><Send size={16} aria-hidden /> Pay {byId(b.payer).name} with Venmo</button>
+        <div className="pay-acts">
+          <button type="button" className="btn sm venmo" onClick={(e) => { celebrate(e.currentTarget, 20); markPaid(b.id, 'you') }}><Send size={16} aria-hidden /> Pay with Venmo</button>
         </div>
       )}
       {owed && (
-        <div className="owed-list">
+        <div className="pay-acts col">
           {unpaid(b).map((id) => {
             const key = `${b.id}-${id}`
             return (
               <div className="owed-row" key={id}>
                 <span className="grow"><b>{byId(id).name}</b> <span className="muted">owes {money(share(b))}</span></span>
-                <button className="btn sm coral" onClick={() => onNudge(key)} disabled={nudged.includes(key)} aria-label={`Nudge ${byId(id).name}`}><BellRing size={15} aria-hidden />{nudged.includes(key) ? 'Sent' : ''}</button>
-                <button className="btn sm ghost" onClick={(e) => { celebrate(e.currentTarget, 10); markPaid(b.id, id) }}>Mark paid</button>
+                <button type="button" className="btn sm coral" onClick={() => onNudge(key)} disabled={nudged.includes(key)} aria-label={`Nudge ${byId(id).name}`}><BellRing size={15} aria-hidden />{nudged.includes(key) ? 'Sent' : ''}</button>
+                <button type="button" className="btn sm ghost" onClick={(e) => { celebrate(e.currentTarget, 10); markPaid(b.id, id) }}>Mark paid</button>
               </div>
             )
           })}
         </div>
       )}
-      {dir === 'settled' && <div className="bill-paid"><Chip tone="teal"><CheckCircle2 size={14} aria-hidden /> {unpaid(b).length ? `You’re all set · waiting on ${unpaid(b).map((id) => byId(id).name).join(' and ')}` : 'Everyone’s paid'}</Chip></div>}
     </div>
   )
 }
@@ -179,56 +150,28 @@ export default function Payments() {
     setParams(next, { replace: true })
   }, [params, setParams])
   const [nudged, setNudged] = useState<string[]>([])
-  const [filter, setFilter] = useState<'all' | 'owe' | 'owed'>('all')
-  const toggleFilter = (f: 'owe' | 'owed') => setFilter((cur) => (cur === f ? 'all' : f))
   const nudge = (k: string) => setNudged((n) => (n.includes(k) ? n : [...n, k]))
 
   const { owe, owed } = totals(bills)
   const youOweBills = bills.filter(youOwe)
   const owedBills = bills.filter(owedToYou)
-  const settled = bills.filter((b) => !youOwe(b) && !owedToYou(b))
-  let n = 0
+  const completed = bills.filter((b) => !youOwe(b) && !owedToYou(b))
 
-  const section = (title: string, icon: React.ReactNode, list: Bill[], tone: string) => list.length > 0 && (
-    <>
-      <div className={`section-head dir ${tone}`}><h2>{icon}{title}</h2><Chip tone={tone === 'owe' ? 'yellow' : tone === 'owed' ? 'purple' : ''}>{list.length}</Chip></div>
-      <div className="stack">{list.map((b) => <BillCard key={b.id} b={b} i={n++} onNudge={nudge} nudged={nudged} />)}</div>
-    </>
+  // Only the groups that have something in them show up, so with nothing open you just see what is completed.
+  const section = (title: string, tone: string, list: Bill[], total?: number) => list.length > 0 && (
+    <section className={`pay-sec ${tone}`}>
+      <div className="pay-head"><h2>{title}</h2>{total !== undefined && <span className="pay-total">{money(total)}</span>}</div>
+      <div className="pay-list">{list.map((b) => <BillRow key={b.id} b={b} onNudge={nudge} nudged={nudged} />)}</div>
+    </section>
   )
 
   return (
     <>
-      <div className="bills-layout">
-      <div className="bills-side">
-
-      <div className="balance pop" role="group" aria-label="Filter bills">
-        <button type="button" className="card tint-yellow flat filter" aria-pressed={filter === 'owe'} onClick={() => toggleFilter('owe')}>
-          <span className="bubble-ico bg-yellow"><Wallet aria-hidden /></span>
-          <span className="bal-label">You owe</span>
-          <b><CountUp value={owe} format={money} /></b>
-          <span className="bal-count">{youOweBills.length} {youOweBills.length === 1 ? 'bill' : 'bills'}</span>
-        </button>
-        <button type="button" className="card tint-purple flat filter" aria-pressed={filter === 'owed'} onClick={() => toggleFilter('owed')}>
-          <span className="bubble-ico bg-purple"><HandCoins aria-hidden /></span>
-          <span className="bal-label">Owed to you</span>
-          <b><CountUp value={owed} format={money} /></b>
-          <span className="bal-count">{owedBills.length} {owedBills.length === 1 ? 'bill' : 'bills'}</span>
-        </button>
-      </div>
-      <div className="filter-hint">
-        {filter === 'all'
-          ? <span className="muted">Tap a card to see only those bills</span>
-          : <button type="button" className="chip purple clear-filter" onClick={() => setFilter('all')}>Showing {filter === 'owe' ? 'what you owe' : 'what you’re owed'} <X size={14} aria-hidden /> <span className="sr-only">Show all bills</span></button>}
-      </div>
-
-      </div>
-      <div className="bills-main">
-      {filter !== 'owed' && section('You owe', <ArrowUpRight size={20} aria-hidden />, youOweBills, 'owe')}
-      {filter !== 'owe' && section('Owed to you', <ArrowDownLeft size={20} aria-hidden />, owedBills, 'owed')}
-      {filter === 'all' && section('Settled', <CheckCircle2 size={20} aria-hidden />, settled, 'settled')}
-      {filter === 'owe' && youOweBills.length === 0 && <div className="more">🎉 You don’t owe anything right now.</div>}
-      {filter === 'owed' && owedBills.length === 0 && <div className="more">Nobody owes you anything right now.</div>}
-      </div>
+      <div className="pay-page">
+        {section('You owe', 'owe', youOweBills, owe)}
+        {section('Owed to you', 'owed', owedBills, owed)}
+        {section('Completed', 'done', completed)}
+        {bills.length === 0 && <div className="more">No bills yet. Tap “Add bill” to start one.</div>}
       </div>
 
       <button className="fab" aria-label="Add bill" onClick={() => setSheet(true)}><Plus size={26} aria-hidden /><span className="fab-label">Add bill</span></button>

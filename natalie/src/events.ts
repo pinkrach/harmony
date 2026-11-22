@@ -8,7 +8,7 @@ export type Note = { who: string; text: string }
 /** Someone else asked to move/resize this event; nothing changes until its owner approves. */
 export type Proposal = { by: string; start: number; end: number }
 /** `by` = who created it (missing on older saved events = you). `rsvp` = invited roommates' replies. */
-export type CalEvent = { id: string; date: string; start: number; end: number; title: string; who: string[]; color: string; repeat?: Repeat; until?: string; by?: string; rsvp?: Record<string, Rsvp>; proposal?: Proposal; swap?: { by: string; message: string } }
+export type CalEvent = { id: string; date: string; start: number; end: number; title: string; who: string[]; color: string; repeat?: Repeat; until?: string; note?: string; by?: string; rsvp?: Record<string, Rsvp>; proposal?: Proposal; swap?: { by: string; message: string } }
 
 /** Does something that starts on `date` and repeats (until `until`, inclusive) happen on `key`? */
 export function occursOn(e: { date: string; repeat?: Repeat; until?: string }, key: string) {
@@ -81,4 +81,38 @@ export function loadEvents(): CalEvent[] {
 
 export function saveEvents(events: CalEvent[]) {
   try { sessionStorage.setItem(EVENTS_KEY, JSON.stringify(events)) } catch { /* storage unavailable */ }
+}
+
+/* ───────── Add to a phone calendar (.ics) ───────── */
+
+const icsStamp = (key: string, hours: number) => {
+  const d = new Date(`${key}T00:00`)
+  d.setMinutes(Math.round(hours * 60))
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
+}
+const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+const RRULE: Record<string, string> = { daily: 'FREQ=DAILY', weekdays: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', weekends: 'FREQ=WEEKLY;BYDAY=SA,SU', weekly: 'FREQ=WEEKLY' }
+
+/** Turns calendar events into an .ics file text that Apple, Google and Outlook calendars can import. */
+export function toIcs(events: CalEvent[]): string {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Harmony//Calendar//EN', 'CALSCALE:GREGORIAN']
+  for (const e of events) {
+    lines.push('BEGIN:VEVENT', `UID:${e.id}@harmony`, `DTSTAMP:${icsStamp(dateKey(new Date()), 0)}`, `DTSTART:${icsStamp(e.date, e.start)}`, `DTEND:${icsStamp(e.date, e.end)}`, `SUMMARY:${icsText(e.title)}`)
+    if (e.note) lines.push(`DESCRIPTION:${icsText(e.note)}`)
+    if (e.repeat && e.repeat !== 'none') lines.push(`RRULE:${RRULE[e.repeat]}${e.until ? `;UNTIL=${icsStamp(e.until, 23.99)}` : ''}`)
+    lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(e.title)}`, 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT')
+  }
+  lines.push('END:VCALENDAR')
+  return lines.join('\r\n')
+}
+
+export function downloadIcs(name: string, events: CalEvent[]) {
+  const url = URL.createObjectURL(new Blob([toIcs(events)], { type: 'text/calendar;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${name}.ics`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

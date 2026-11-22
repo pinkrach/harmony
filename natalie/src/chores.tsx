@@ -31,13 +31,11 @@ const seed = (): Chore[] => [
   { id: 9, t: 'Wipe the kitchen counters', emoji: '🧽', who: 'diego', date: '2026-11-13', time: '15:30', done: false, room: 'Kitchen' },
 ]
 
-type Store = { chores: Chore[]; reminded: number[]; remind: (id: number) => void; add: (c: Omit<Chore, 'id' | 'done'>) => void; toggle: (id: number) => void; update: (id: number, patch: Partial<Chore>) => void }
+type Store = { chores: Chore[]; add: (c: Omit<Chore, 'id' | 'done'>) => void; toggle: (id: number) => void; update: (id: number, patch: Partial<Chore>) => void }
 const Ctx = createContext<Store | null>(null)
 
 export function ChoresProvider({ children }: { children: ReactNode }) {
   const [chores, setChores] = useState(seed)
-  const [reminded, setReminded] = useState<number[]>([])
-  const remind: Store['remind'] = (id) => setReminded((l) => (l.includes(id) ? l : [...l, id]))
   const add: Store['add'] = (c) => {
     if (isPostHogConfigured) {
       posthog.capture('chore_created', { room: c.room, visibility: c.vis ?? 'public', has_due_time: Boolean(c.time) })
@@ -54,7 +52,7 @@ export function ChoresProvider({ children }: { children: ReactNode }) {
     setChores((l) => l.map((c) => (c.id === id ? { ...c, done: !c.done } : c)))
   }
   const update: Store['update'] = (id, patch) => setChores((l) => l.map((c) => (c.id === id ? { ...c, ...patch } : c)))
-  return <Ctx.Provider value={{ chores, reminded, remind, add, toggle, update }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ chores, add, toggle, update }}>{children}</Ctx.Provider>
 }
 
 export function useChores() {

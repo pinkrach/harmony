@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, CalendarDays, Car, Check, ChevronLeft, ChevronRight, ClipboardList, Clock, Home, KeyRound, Pencil, Plus, ShowerHead, Sofa, Trash2, UtensilsCrossed, Users, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, CalendarDays, CalendarPlus, Car, Check, ChevronLeft, ChevronRight, ClipboardList, Clock, Home, KeyRound, Lock, Pencil, Plus, ShowerHead, Sofa, Trash2, UtensilsCrossed, Users, Wrench, X, type LucideIcon } from 'lucide-react'
 import { Avatar, Chip, Sheet } from '../components/ui'
 import { TimeField } from '../components/TimeField'
 import { Celebration, Intro, markSeen, resetSeen, wasSeen } from '../components/Moments'
@@ -8,7 +8,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { iso, type Chore } from '../chores'
 import { byId, hourLabel, presence, roommates } from '../data'
 import { useChores } from '../chores'
-import { choresToEvents, dateKey, endOfYear, loadEvents, occursOn, repeatLabels, reservedRoom, ROOMS, saveEvents, timeLabel, type CalEvent, type Note, type Repeat, type Rsvp } from '../events'
+import { choresToEvents, dateKey, downloadIcs, endOfYear, loadEvents, occursOn, repeatLabels, reservedRoom, ROOMS, saveEvents, timeLabel, type CalEvent, type Note, type Repeat, type Rsvp } from '../events'
 import { isPostHogConfigured, posthog } from '../posthog'
 
 /* ───────── Time helpers ───────── */
@@ -263,8 +263,9 @@ function DayTimeline({ events, isToday, nowH, pending, onPick, onEdit, onMove }:
             const chore = ev.id.startsWith('chore-')
             const Icon = iconFor(ev)
             const slot = ev.id.startsWith('bath-') // 30-minute bathroom slots stay slim so neighbours don't overlap
-            const movable = !slot && (!chore || ev.who.includes('you'))
-            const stretch = movable && !chore
+            const fixed = slot && ev.who[0] !== 'you' // a roommate's bathroom time: you can look, not change
+            const movable = slot ? !fixed : (!chore || ev.who.includes('you'))
+            const stretch = movable && !chore && !slot
             const live = drag?.id === ev.id ? drag : null
             const evStart = live?.start ?? ev.start
             const evEnd = live?.end ?? ev.end
@@ -276,7 +277,7 @@ function DayTimeline({ events, isToday, nowH, pending, onPick, onEdit, onMove }:
               <button
                 key={ev.id}
                 type="button"
-                className={`vtl-ev${chore ? ' is-chore' : ''}${cols > 1 ? ' narrow' : ''}${slot ? ' slot' : ''}${live ? ' dragging' : ''}${ev.proposal ? ' has-proposal' : ''}`}
+                className={`vtl-ev${chore ? ' is-chore' : ''}${cols > 1 ? ' narrow' : ''}${slot ? ' slot' : ''}${fixed ? ' fixed' : ''}${live ? ' dragging' : ''}${ev.proposal ? ' has-proposal' : ''}`}
                 style={{ top, height, left: `${(col / cols) * 100}%`, width: `calc(${100 / cols}% - 6px)`, '--c': ev.color } as React.CSSProperties}
                 aria-label={`Details for ${title}, ${timeLabel(ev.start)} to ${timeLabel(ev.end)}${stretch ? '. Press and drag to move, or drag the top or bottom edge to change its length' : movable ? '. Press and drag to move it' : ''}`}
                 onPointerDown={movable ? (e) => beginDrag(e, ev, 'move') : undefined}
@@ -289,6 +290,7 @@ function DayTimeline({ events, isToday, nowH, pending, onPick, onEdit, onMove }:
                   {ev.proposal && !live && <small className="vtl-prop">⏳ Change requested</small>}
                   {ev.swap && !ev.proposal && !live && <small className="vtl-prop">🔑 Switch requested</small>}
                 </span>
+                {fixed && <Lock size={13} className="vtl-lock" aria-label="Fixed time" />}
                 {stretch && <span className="vtl-grip top" aria-hidden onPointerDown={(e) => beginDrag(e, ev, 'start')} />}
                 {stretch && <span className="vtl-grip" aria-hidden onPointerDown={(e) => beginDrag(e, ev, 'resize')} />}
               </button>
@@ -361,6 +363,7 @@ function EventDetails({ ev, dayLabel, notes, chore, onNote, onSwap, onSwapAnswer
           <div className="ev-det-row"><Home size={20} aria-hidden /><span>{chore.room}</span></div>
           <div className="ev-det-person"><Avatar id={chore.who} size={34} /><span className="grow"><b>{nameOf(chore.who)}</b></span><small className={`ev-det-status ${chore.done ? 'going' : ''}`}>{chore.done ? 'Done' : 'To do'}</small></div>
         </>}
+        {kind === 'event' && ev.note && <div className="ev-det-row"><Pencil size={20} aria-hidden /><span>{ev.note}</span></div>}
         {kind === 'event' && (
           <div className="ev-det-people">
             {[creator, ...ev.who.filter((w) => w !== creator)].map((id) => (
@@ -443,6 +446,7 @@ function EventDetails({ ev, dayLabel, notes, chore, onNote, onSwap, onSwapAnswer
         </div>
       )}
       {kind === 'bath' && ev.who[0] === ME && <div className="ev-det-actions"><button type="button" className="btn" onClick={onBath}><Clock size={18} aria-hidden /> Change my time</button></div>}
+      <div className="ev-det-actions"><button type="button" className="btn ghost" onClick={() => downloadIcs(ev.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'event', [ev])}><CalendarPlus size={18} aria-hidden /> Add to my phone calendar</button></div>
       {kind === 'chore' && <div className="ev-det-actions"><button type="button" className="btn" onClick={onChores}><ClipboardList size={18} aria-hidden /> Open in Chores</button></div>}
     </Sheet>
   )
@@ -455,6 +459,7 @@ function EventPopup({ dayLabel, start: initialStart, end: initialEnd, existing, 
   const [who, setWho] = useState<string[]>(existing?.who ?? ['you'])
   const [repeat, setRepeat] = useState<Repeat>(existing?.repeat ?? 'none')
   const [until, setUntil] = useState(existing?.until ?? endOfYear())
+  const [note, setNote] = useState(existing?.note ?? '')
   const clean = title.trim()
   const clash = room ? roomClash(events, day, room, start, end, existing?.id) : undefined
   const freeRooms = clash ? ROOMS.filter((r) => r !== room && !roomClash(events, day, r, start, end, existing?.id)) : []
@@ -475,7 +480,7 @@ function EventPopup({ dayLabel, start: initialStart, end: initialEnd, existing, 
         aria-labelledby="add-event-title"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
-        onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ title: clean, start, end, who, repeat, until: repeat === 'none' ? undefined : until }) }}
+        onSubmit={(e) => { e.preventDefault(); if (valid) onSave({ title: clean, start, end, who, repeat, until: repeat === 'none' ? undefined : until, note: note.trim() || undefined }) }}
       >
         <div>
           <h2 id="add-event-title">{existing ? 'Edit event' : heading ?? 'Add event'}</h2>
@@ -521,6 +526,10 @@ function EventPopup({ dayLabel, start: initialStart, end: initialEnd, existing, 
             ))}
           </div>
         </fieldset>
+        <div className="field">
+          <label htmlFor="ev-note">Notes <span className="muted">(optional)</span></label>
+          <textarea id="ev-note" className="input plain" rows={2} placeholder="e.g. Going to the movies, back around 10" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+        </div>
         <RepeatFields repeat={repeat} until={until} onRepeat={setRepeat} onUntil={setUntil} />
         <div className="modal-actions">
           {existing && onDelete && <button type="button" className="btn sm ghost danger-text" onClick={onDelete} style={{ marginRight: 'auto' }}><Trash2 size={16} aria-hidden /> Delete</button>}
@@ -788,6 +797,13 @@ export default function Calendar() {
   const bathEvents: CalEvent[] = bath.filter((s) => occursOn({ date: '2000-01-01', repeat: s.repeat ?? 'daily', until: s.until }, day)).map((s) => ({ id: `bath-${s.who}`, date: day, start: s.start, end: s.end ?? s.start + 0.5, title: 'Bathroom', who: [s.who], color: 'var(--blue-d)' }))
   const shown = [...dayEvents, ...choresToEvents(chores, day), ...bathEvents].sort((a, b) => a.start - b.start)
   const openEvent = (ev: CalEvent) => setViewing(ev)
+  // Everything in the calendar (events, chores and bathroom times) as one file for the phone's calendar app.
+  const exportAll = () => {
+    const choreDates = [...new Set(chores.map((c) => c.date))]
+    const all = [...events, ...choreDates.flatMap((k) => choresToEvents(chores, k)), ...bath.map((s) => ({ id: `bath-${s.who}`, date: dateKey(now), start: s.start, end: s.end ?? s.start + 0.5, title: 'Bathroom', who: [s.who], color: '', repeat: s.repeat ?? 'daily', until: s.until }))]
+    downloadIcs('harmony-calendar', all)
+    say('Calendar file ready. Open it to add it to your phone.')
+  }
   const addNote = (id: string, text: string) => {
     const next = { ...notes, [id]: [...(notes[id] ?? []), { who: ME, text }] }
     setNotes(next)
@@ -799,6 +815,11 @@ export default function Calendar() {
     const { ev, start, end } = pendingMove
     if (ev.id.startsWith('chore-')) {
       updateChore(Number(ev.id.slice(6)), { time: `${String(Math.floor(start)).padStart(2, '0')}:${start % 1 ? '30' : '00'}` })
+      setPendingMove(null)
+      return
+    }
+    if (ev.id.startsWith('bath-')) {
+      saveBath(bath.map((s) => (s.who === ME ? { ...s, start, end } : s)))
       setPendingMove(null)
       return
     }
@@ -913,18 +934,15 @@ export default function Calendar() {
         <div className="cal-week">{dayStrip}</div>
       </div>
       <div className="section-head vtl-head"><h2>{dayLabel}</h2><Chip tone="purple">{shown.length} {shown.length === 1 ? 'plan' : 'plans'}</Chip></div>
+      <button type="button" className="btn sm ghost cal-export" onClick={exportAll}><CalendarPlus size={16} aria-hidden /> Add all to my phone calendar</button>
       <DayTimeline events={shown} isToday={isToday} nowH={nowH} pending={drawing} onPick={askWhatToAdd} onEdit={openEvent} onMove={(ev, start, end) => setPendingMove({ ev, start, end })} />
 
       <Sheet open={menu} title="What do you want to add?" icon={<Plus aria-hidden />} tone="bg-purple" onClose={() => setMenu(false)}>
         {pendingStart !== null && <p className="muted add-when">{selected.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {timeLabel(pendingStart)}{pendingEnd !== null ? ` – ${timeLabel(pendingEnd)}` : ''}</p>}
         <div className="add-menu">
-          <button type="button" className="add-opt" onClick={() => { setMenu(false); setAdding(startAt()) }}>
-            <span className="add-ico" aria-hidden><CalendarDays size={22} /></span>
-            <span className="grow"><b>Event</b><small>Dinner, guests, plans for everyone</small></span>
-          </button>
           <button type="button" className="add-opt" onClick={() => { setMenu(false); setReserving(true) }}>
-            <span className="add-ico" aria-hidden><KeyRound size={22} /></span>
-            <span className="grow"><b>Reservation</b><small>Bathroom, kitchen, living room</small></span>
+            <span className="add-ico" aria-hidden><CalendarDays size={22} /></span>
+            <span className="grow"><b>Event</b><small>Reserve a room or plan something</small></span>
           </button>
           <button type="button" className="add-opt" onClick={() => { setMenu(false); navigate(`/app/chores?add=1&date=${day}&time=${String(Math.floor(startAt())).padStart(2, '0')}:${startAt() % 1 ? '30' : '00'}`) }}>
             <span className="add-ico" aria-hidden><ClipboardList size={22} /></span>
@@ -932,14 +950,18 @@ export default function Calendar() {
           </button>
         </div>
       </Sheet>
-      <Sheet open={reserving} title="What do you want to reserve?" icon={<KeyRound aria-hidden />} tone="bg-purple" onClose={() => setReserving(false)}>
+      <Sheet open={reserving} title="What kind of event?" icon={<CalendarDays aria-hidden />} tone="bg-purple" onClose={() => setReserving(false)}>
         <div className="add-menu">
-          {[{ n: 'Bathroom', icon: ShowerHead, hint: myBath ? `Your time: ${timeLabel(myBath.start)} – ${timeLabel(myBath.end ?? myBath.start + 0.5)}` : 'Pick a start and end time' }, { n: 'Kitchen', icon: UtensilsCrossed, hint: 'Cooking or hosting' }, { n: 'Living room', icon: Sofa, hint: 'Friends over, study session' }].map(({ n, icon: Icon, hint }) => (
+          {[{ n: 'Bathroom', icon: ShowerHead, hint: myBath ? `Your time: ${timeLabel(myBath.start)} – ${timeLabel(myBath.end ?? myBath.start + 0.5)}` : 'Pick a start and end time' }, { n: 'Kitchen', icon: UtensilsCrossed, hint: 'Reserve it for cooking or hosting' }, { n: 'Living room', icon: Sofa, hint: 'Reserve it for friends or studying' }].map(({ n, icon: Icon, hint }) => (
             <button key={n} type="button" className="add-opt" onClick={() => { setReserving(false); if (n === 'Bathroom') setEditingBath(true); else { setReserve(n); setAdding(startAt()) } }}>
               <span className="add-ico" aria-hidden><Icon size={22} /></span>
               <span className="grow"><b>{n}</b><small>{hint}</small></span>
             </button>
           ))}
+          <button type="button" className="add-opt" onClick={() => { setReserving(false); setReserve(null); setAdding(startAt()) }}>
+            <span className="add-ico" aria-hidden><Plus size={22} /></span>
+            <span className="grow"><b>Other</b><small>Movies, dinner out, anything else</small></span>
+          </button>
         </div>
       </Sheet>
 
@@ -997,11 +1019,12 @@ export default function Calendar() {
         const own = (ev.by ?? ME) === ME
         const title = ev.title.replace(EMOJI_LEAD, '')
         const rr = reservedRoom(ev)
-        const clash = rr ? roomClash(events, day, rr, start, end, ev.id) : undefined
+        const bathClash = ev.id.startsWith('bath-') ? bath.find((s) => s.who !== ME && start < (s.end ?? s.start + 0.5) && end > s.start) : undefined
+        const clash = bathClash ? { start: bathClash.start, end: bathClash.end ?? bathClash.start + 0.5 } : rr ? roomClash(events, day, rr, start, end, ev.id) : undefined
         return (
-          <Sheet open title={ev.id.startsWith('chore-') ? 'Change this chore?' : own ? 'Change this event?' : 'Send a change request?'} icon={<Clock aria-hidden />} tone="bg-purple" onClose={() => setPendingMove(null)}>
+          <Sheet open title={ev.id.startsWith('chore-') ? 'Change this chore?' : ev.id.startsWith('bath-') ? 'Change your bathroom time?' : own ? 'Change this event?' : 'Send a change request?'} icon={<Clock aria-hidden />} tone="bg-purple" onClose={() => setPendingMove(null)}>
             <p className="ev-confirm"><b>{title}</b><br />{timeLabel(ev.start)} – {timeLabel(ev.end)} → <b>{timeLabel(start)} – {timeLabel(end)}</b></p>
-            {clash && <p className="room-check busy" role="alert"><b>{rr} is already reserved</b> from {timeLabel(clash.start)} to {timeLabel(clash.end)}. Pick another time.</p>}
+            {clash && <p className="room-check busy" role="alert"><b>{bathClash ? 'The bathroom is taken' : `${rr} is already reserved`}</b> from {timeLabel(clash.start)} to {timeLabel(clash.end)}. Pick another time.</p>}
             {!own && <p className="muted ev-confirm-note">This is {byId(ev.by ?? ME).name}’s event. It won’t change until they approve.</p>}
             <div className="ev-det-actions">
               <button type="button" className="btn ghost" onClick={() => setPendingMove(null)}>Keep as is</button>
