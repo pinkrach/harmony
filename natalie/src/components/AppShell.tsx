@@ -84,6 +84,7 @@ export default function AppShell() {
           <ChatButton />
         </header>
         <main className="main" key={pathname}>
+          {!home && <h1 className="sr-only">{tabs.find((t) => pathname.startsWith(t.to))?.label}</h1>}
           <div className="page">
             <Outlet />
           </div>

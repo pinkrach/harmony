@@ -105,9 +105,25 @@ export function PageHead({ title, sub, right }: { title: string; sub?: string; r
 /** Bottom sheet for "add something" flows. Same shell on every tab; `tone` + `icon` tell the tabs apart. */
 export function Sheet({ open, title, icon, tone = 'bg-teal', onClose, children }: { open: boolean; title: string; icon: ReactNode; tone?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Give focus back to whatever opened the sheet once it closes. Declared first so it runs before focus moves in.
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const opener = document.activeElement as HTMLElement | null
+    return () => { if (opener?.isConnected) opener.focus() }
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Tab' || !ref.current) return
+      // Keep Tab inside the sheet while it is open.
+      const items = [...ref.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select, textarea, [tabindex="0"]')]
+      if (!items.length) return
+      const first = items[0], last = items[items.length - 1]
+      const inside = ref.current.contains(document.activeElement)
+      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus() }
+    }
     document.addEventListener('keydown', onKey)
     ref.current?.querySelector<HTMLElement>('input, button')?.focus()
     return () => document.removeEventListener('keydown', onKey)

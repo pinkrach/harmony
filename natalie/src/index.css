@@ -1790,3 +1790,9 @@ a.hm-link:focus-visible { outline: 2px solid var(--brand-d); outline-offset: 3px
 .pay-acts.col { flex-direction: column; }
 .pay-acts .owed-row { display: flex; align-items: center; gap: 8px; }
 .pay-row.settled { opacity: 0.85; }
+
+/* WCAG AA text contrast (4.5:1) */
+.vtl-ev .vtl-txt small { color: color-mix(in srgb, var(--muted) 70%, var(--ink)); }
+.day-row.is-late small.late { color: var(--coral-d); }
+.fab.fab-red { background: var(--coral-d); border-color: #85243b; }
+.btn.venmo { --b: var(--venmo-d); --bd: #1f5780; }
