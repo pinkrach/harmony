@@ -56,7 +56,6 @@ function sampleEvents(): CalEvent[] {
   const today = new Date()
   return [
     { id: 's1', date: dateKey(today), start: 18.5, end: 19.5, title: 'Cook dinner together', who: ['you', 'sofi', 'mara'], color: 'var(--brand)', by: 'you', proposal: { by: 'sofi', start: 19, end: 21 } },
-    { id: 's2', date: dateKey(today), start: 21, end: 23, title: 'Movie night in the living room', who: ['you', 'diego', 'mara', 'sofi'], color: 'var(--purple)', by: 'diego', rsvp: { mara: 'yes' } },
     { id: 's3', date: dateKey(addDays(today, 2)), start: 11, end: 12, title: 'Landlord visit · fix the sink', who: ['you'], color: 'var(--yellow-d)', by: 'you' },
     { id: 's4', date: dateKey(addDays(today, 1)), start: 17, end: 18, title: 'Sofi & Mara · study session', who: ['sofi', 'mara'], color: 'var(--blue-d)', by: 'sofi' },
     { id: 's5', date: dateKey(addDays(today, 1)), start: 10, end: 12, title: 'Kitchen reserved', who: ['sofi'], color: 'var(--blue-d)', by: 'sofi' },

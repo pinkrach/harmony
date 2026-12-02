@@ -1751,6 +1751,13 @@ a.hm-link:focus-visible { outline: 2px solid var(--brand-d); outline-offset: 3px
 .chat-bubble.typing { display: flex; gap: 4px; padding: 13px 14px; }
 .chat-bubble.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: chat-dot 1s ease-in-out infinite; }
 .chat-bubble.typing i:nth-child(2) { animation-delay: 0.15s; } .chat-bubble.typing i:nth-child(3) { animation-delay: 0.3s; }
+/* Pip's calendar question, inside the thread */
+.chat-bubble.ask { display: flex; flex-direction: column; gap: 4px; background: var(--purple-l); border-color: var(--line-d); border-bottom-left-radius: 6px; animation: rise-in 0.25s var(--ease-out) both; }
+.chat-bubble.ask.yes { background: var(--mint-l); }
+.ask-q { display: flex; align-items: center; gap: 6px; font-weight: 800; }
+.ask-what { font-weight: 700; font-size: 13px; color: color-mix(in srgb, var(--muted) 70%, var(--ink)); }
+.ask-btns { display: flex; gap: 8px; margin-top: 6px; }
+.ask-btns .btn { flex: 1; }
 @keyframes chat-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
 .chat-form { flex: none; display: flex; gap: 8px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 2px solid var(--line); background: var(--bg); }
 .chat-form .input { flex: 1; min-width: 0; font-size: 16px; }
@@ -1796,3 +1803,5 @@ a.hm-link:focus-visible { outline: 2px solid var(--brand-d); outline-offset: 3px
 .day-row.is-late small.late { color: var(--coral-d); }
 .fab.fab-red { background: var(--coral-d); border-color: #85243b; }
 .btn.venmo { --b: var(--venmo-d); --bd: #1f5780; }
+
+/* Suggestion that appears when a chat message sounds like a plan */

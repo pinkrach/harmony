@@ -630,7 +630,6 @@ function HomeTimesPopup({ dayLabel, initial, onSave, onClose }: { dayLabel: stri
 const ME = 'you' // the logged-in roommate (you) in this prototype
 const NOTES_KEY = 'harmony.notes'
 const sampleNotes: Record<string, Note[]> = {
-  s2: [{ who: 'mara', text: 'I’ll bring popcorn 🍿' }, { who: 'diego', text: 'Picking the movie. Vote in the group chat!' }],
   f1: [{ who: 'diego', text: 'Easy pace, I promise 😅 Meet at the door.' }, { who: 'you', text: 'I’m in! Bringing water.' }],
   f2: [{ who: 'mara', text: 'Making a big batch of soup. Leave me the stove please 🍲' }],
   f3: [{ who: 'you', text: 'Waiting on the delivery. Ring me if I’m in the shower.' }, { who: 'sofi', text: 'I’ll be around until noon too.' }],

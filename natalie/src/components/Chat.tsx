@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, MessageCircle, Send } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { CalendarDays, Check, ChevronLeft, MessageCircle, Send } from 'lucide-react'
 import { Avatar } from './ui'
+import { Pip } from './Pip'
 import { byId, roommates } from '../data'
 import { useChat } from '../chat'
+import { guessPlan } from '../plan'
 
+const inviteNames = (who: string[]) => {
+  const names = who.filter((id) => id !== 'you').map((id) => byId(id).name)
+  return names.length === 3 ? 'Sofi, Diego and Mara' : names.join(' and ')
+}
 const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 /** The button in the top corner of the app. */
@@ -20,8 +27,9 @@ export function ChatButton() {
 
 /** The chat itself: a full-height panel over the app. */
 export function ChatPanel() {
-  const { messages, send, open, setOpen, typing } = useChat()
+  const { messages, send, open, setOpen, typing, askToAdd, answerAsk } = useChat()
   const [draft, setDraft] = useState('')
+  const navigate = useNavigate()
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { if (open) end.current?.scrollIntoView({ block: 'end' }) }, [open, messages.length, typing])
   useEffect(() => {
@@ -38,6 +46,8 @@ export function ChatPanel() {
     if (!t) return
     send(t)
     setDraft('')
+    const plan = guessPlan(t)
+    if (plan) askToAdd(plan)
   }
   return createPortal(
     <div className="chat" role="dialog" aria-modal="true" aria-label="House chat">
@@ -53,6 +63,35 @@ export function ChatPanel() {
       <div className="chat-list">
         {messages.map((m, i) => {
           const mine = m.who === 'you'
+          if (m.ask) {
+            const { plan, state, eventId } = m.ask
+            return (
+              <div key={m.id} className="chat-row first">
+                <span className="chat-av"><Pip size={30} mood={state === 'no' ? 'meh' : 'happy'} /></span>
+                <div className="chat-col">
+                  <small className="chat-name">Pip</small>
+                  <div className={`chat-bubble ask ${state}`} role="group" aria-label="Add to the calendar?">
+                    {state === 'open' && (<>
+                      <span className="ask-q"><CalendarDays size={18} aria-hidden /> {plan.shared ? 'Add this for everyone?' : 'Add this to your calendar?'}</span>
+                      <small className="ask-what">{plan.title} · {plan.whenLabel}</small>
+                      <small className="ask-what">{plan.shared ? `${inviteNames(plan.who)} will be invited` : 'Just for you'}</small>
+                      <span className="ask-btns">
+                        <button type="button" className="btn sm ghost" onClick={() => answerAsk(m.id, false)}>No</button>
+                        <button type="button" className="btn sm" onClick={() => answerAsk(m.id, true)}>Yes</button>
+                      </span>
+                    </>)}
+                    {state === 'yes' && (<>
+                      <span className="ask-q"><Check size={18} aria-hidden /> {plan.shared ? 'Added to the calendar' : 'Added to your calendar'}</span>
+                      <small className="ask-what">{plan.shared ? `I let ${inviteNames(plan.who)} know` : 'Kept just for you'}</small>
+                      <span className="ask-btns"><button type="button" className="btn sm ghost" onClick={() => { setOpen(false); navigate(`/app/calendar?event=${eventId}`) }}>See it</button></span>
+                    </>)}
+                    {state === 'no' && <span className="ask-q">No problem, I won’t add it</span>}
+                  </div>
+                  <small className="chat-time">{clock(m.at)}</small>
+                </div>
+              </div>
+            )
+          }
           const first = i === 0 || messages[i - 1].who !== m.who
           return (
             <div key={m.id} className={`chat-row${mine ? ' mine' : ''}${first ? ' first' : ''}`}>

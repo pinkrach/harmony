@@ -1,9 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { loadEvents, saveEvents } from './events'
+import type { PlanGuess } from './plan'
 
 /* House chat. Everyone in the house talks in one place. Prototype: messages live in sessionStorage,
    and a roommate answers after a moment so the demo feels alive. */
 
-export type Message = { id: string; who: string; text: string; at: number }
+/** Pip asking "add this to the calendar?" right in the thread. */
+export type Ask = { plan: PlanGuess; state: 'open' | 'yes' | 'no'; eventId?: string }
+export type Message = { id: string; who: string; text: string; at: number; ask?: Ask }
 
 const KEY = 'harmony.chat'
 const READ_KEY = 'harmony.chatRead'
@@ -38,11 +42,15 @@ const REPLIES: { who: string; text: string }[] = [
 
 type Store = {
   messages: Message[]
-  send: (text: string) => void
+  send: (text: string, opts?: { reply?: boolean }) => void
   open: boolean
   setOpen: (o: boolean) => void
   unread: number
   typing: string | null
+  /** Pip asks, in the chat, whether to put a plan on the calendar. */
+  askToAdd: (plan: PlanGuess) => void
+  /** Yes adds it for the whole house and tells them; No just closes the question. */
+  answerAsk: (id: string, yes: boolean) => void
 }
 const Ctx = createContext<Store | null>(null)
 
@@ -66,10 +74,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }
   const commit = (next: Message[]) => { setMessages(next); save(next) }
 
-  const send: Store['send'] = (text) => {
+  const send: Store['send'] = (text, opts) => {
     const msg: Message = { id: `m${Date.now()}`, who: 'you', text, at: Date.now() }
     const base = [...messages, msg]
     commit(base)
+    if (opts?.reply === false) return
     const r = REPLIES[n.current++ % REPLIES.length]
     timers.current.push(window.setTimeout(() => setTyping(r.who), 700))
     timers.current.push(window.setTimeout(() => {
@@ -77,7 +86,28 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setMessages((cur) => { const next = [...cur, { id: `m${Date.now()}r`, who: r.who, text: r.text, at: Date.now() }]; save(next); return next })
     }, 2300))
   }
-  return <Ctx.Provider value={{ messages, send, open, setOpen, unread, typing }}>{children}</Ctx.Provider>
+
+  const askToAdd: Store['askToAdd'] = (plan) => {
+    timers.current.push(window.setTimeout(() => {
+      setMessages((cur) => { const next = [...cur, { id: `m${Date.now()}a`, who: 'pip', text: 'Add this to the calendar?', at: Date.now(), ask: { plan, state: 'open' as const } }]; save(next); return next })
+    }, 2700))
+  }
+  const answerAsk: Store['answerAsk'] = (id, yes) => {
+    const ask = messages.find((m) => m.id === id)?.ask
+    if (!ask || ask.state !== 'open') return
+    const { plan } = ask
+    let eventId: string | undefined
+    if (yes) {
+      eventId = `chat-${Date.now()}`
+      saveEvents([...loadEvents(), { id: eventId, date: plan.date, start: plan.start, end: plan.end, title: plan.title, who: plan.who ?? ['you'], color: 'var(--mint)', by: 'you' }])
+    }
+    const next = messages.map((m) => (m.id === id ? { ...m, ask: { ...ask, state: yes ? ('yes' as const) : ('no' as const), eventId } } : m))
+    // The notice is what tells everyone else in the house.
+    // Only plans for the house get announced; your own stay quiet.
+    if (yes && plan.shared) next.push({ id: `m${Date.now()}n`, who: 'you', text: `📅 ${plan.title} · ${plan.whenLabel}. It’s on the calendar, join in?`, at: Date.now() })
+    commit(next)
+  }
+  return <Ctx.Provider value={{ messages, send, open, setOpen, unread, typing, askToAdd, answerAsk }}>{children}</Ctx.Provider>
 }
 
 export function useChat() {
